@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>n8n Webhook App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --bg: #f9fafb;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --border: #e5e7eb;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 16px;
+            line-height: 1.5;
+            padding-bottom: 80px;
+        }
+
+        /* Header */
+        .header {
+            background: var(--card-bg);
+            padding: 16px;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .settings-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        /* Container */
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: none;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Bottom Navigation - Mobile */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+            z-index: 200;
+        }
+
+        .bottom-nav button {
+            flex: 1;
+            background: none;
+            border: none;
+            padding: 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-light);
+            font-size: 12px;
+            transition: color 0.2s;
+        }
+
+        .bottom-nav button.active {
+            color: var(--primary);
+        }
+
+        .bottom-nav button:active {
+            opacity: 0.6;
+        }
+
+        .nav-icon {
+            font-size: 24px;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        label .required {
+            color: var(--error);
+        }
+
+        input[type="text"],
+        input[type="url"],
+        input[type="password"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        input[aria-invalid="true"],
+        textarea[aria-invalid="true"] {
+            border-color: var(--error);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+
+        .error-message {
+            color: var(--error);
+            font-size: 14px;
+            margin-top: 6px;
+            display: none;
+        }
+
+        .error-message.visible {
+            display: block;
+        }
+
+        /* Toggle Switch */
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .toggle-label {
+            font-size: 16px;
+            margin: 0;
+        }
+
+        .toggle {
+            position: relative;
+            width: 52px;
+            height: 28px;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: var(--border);
+            border-radius: 28px;
+            transition: 0.3s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background: var(--primary);
+        }
+
+        .toggle input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+        }
+
+        /* Buttons */
+        button {
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.2s;
+            min-height: 48px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+        }
+
+        .btn-primary:active {
+            background: var(--primary-dark);
+        }
+
+        .btn-primary:disabled {
+            background: var(--border);
+            color: var(--text-light);
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg);
+            color: var(--text);
+            border: 2px solid var(--border);
+        }
+
+        .btn-secondary:active {
+            background: var(--border);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 14px;
+            min-height: 36px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .btn-group button {
+            flex: 1;
+        }
+
+        /* Sticky Action Bar */
+        .action-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 150;
+            display: none;
+        }
+
+        .action-bar.visible {
+            display: block;
+        }
+
+        .action-bar .btn-group {
+            margin: 0;
+        }
+
+        /* Textarea Counter */
+        .textarea-wrapper {
+            position: relative;
+        }
+
+        .textarea-counter {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            background: rgba(255,255,255,0.9);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: var(--text-light);
+            pointer-events: none;
+        }
+
+        /* Accordion */
+        .accordion {
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .accordion-header {
+            background: var(--bg);
+            padding: 14px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 500;
+            font-size: 16px;
+        }
+
+        .accordion-header:active {
+            opacity: 0.7;
+        }
+
+        .accordion-icon {
+            transition: transform 0.3s;
+        }
+
+        .accordion.open .accordion-icon {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            display: none;
+            padding: 16px;
+            background: var(--card-bg);
+        }
+
+        .accordion.open .accordion-content {
+            display: block;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--text);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            z-index: 300;
+            max-width: calc(100% - 32px);
+            opacity: 0;
+            transition: all 0.3s;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success {
+            background: var(--success);
+        }
+
+        .toast.error {
+            background: var(--error);
+        }
+
+        .toast.warning {
+            background: var(--warning);
+        }
+
+        /* History */
+        .history-item {
+            background: var(--card-bg);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .history-item:active {
+            transform: scale(0.98);
+            border-color: var(--primary);
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 8px;
+        }
+
+        .history-title {
+            font-weight: 600;
+            font-size: 16px;
+            flex: 1;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-badge.success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-badge.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .history-meta {
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .search-box {
+            margin-bottom: 16px;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .filter-btn {
+            flex: 1;
+            padding: 8px;
+            border: 2px solid var(--border);
+            background: var(--card-bg);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Response View */
+        .response-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .response-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .response-body {
+            background: #1f2937;
+            color: #f9fafb;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 400;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+        }
+
+        /* Dev Mode */
+        .dev-panel {
+            background: #1f2937;
+            color: #f9fafb;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .dev-log {
+            margin-bottom: 8px;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Loading */
+        .loader {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Desktop Adjustments */
+        @media (min-width: 768px) {
+            body {
+                padding-bottom: 0;
+            }
+
+            .bottom-nav {
+                position: static;
+                border-top: none;
+                border-bottom: 1px solid var(--border);
+                padding: 0;
+                justify-content: flex-start;
+                gap: 8px;
+            }
+
+            .bottom-nav button {
+                flex: initial;
+                flex-direction: row;
+                padding: 12px 20px;
+                gap: 8px;
+            }
+
+            .action-bar {
+                position: static;
+                box-shadow: none;
+                border-top: 1px solid var(--border);
+                margin-top: 16px;
+            }
+
+            .action-bar.visible {
+                display: block;
+            }
+
+            .toast {
+                bottom: 20px;
+            }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-light);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>n8n Webhook</h1>
+        <button class="settings-btn" onclick="toggleSettings()">⚙️</button>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <button class="tab-btn active" data-tab="form">
+            <span class="nav-icon">📝</span>
+            <span>Formulaire</span>
+        </button>
+        <button class="tab-btn" data-tab="history">
+            <span class="nav-icon">📋</span>
+            <span>Historique</span>
+        </button>
+        <button class="tab-btn" data-tab="response">
+            <span class="nav-icon">📊</span>
+            <span>Réponse</span>
+        </button>
+    </nav>
+
+    <div class="container">
+        <!-- Form Tab -->
+        <div class="tab-content active" id="form-tab">
+            <div class="card">
+                <h2 class="card-title">Webhook</h2>
+                <div class="form-group">
+                    <label for="webhook-url">URL du Webhook <span class="required">*</span></label>
+                    <input type="url" id="webhook-url" placeholder="https://..." aria-describedby="webhook-url-error">
+                    <div class="error-message" id="webhook-url-error"></div>
+                </div>
+                <div class="form-group">
+                    <label for="api-key">Clé API (optionnel)</label>
+                    <input type="password" id="api-key" placeholder="Votre clé API">
+                </div>
+                <div class="toggle-group">
+                    <label class="toggle-label">Se souvenir de l'URL</label>
+                    <label class="toggle">
+                        <input type="checkbox" id="remember-url" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-group">
+                    <label class="toggle-label">Se souvenir de la clé API</label>
+                    <label class="toggle">
+                        <input type="checkbox" id="remember-key">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <button class="btn btn-secondary" onclick="testWebhook()">Tester la connexion</button>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Poste</h2>
+                <div class="form-group">
+                    <label for="job-title">Intitulé du poste <span class="required">*</span></label>
+                    <input type="text" id="job-title" placeholder="Ex: Serveur, Vendeur..." aria-describedby="job-title-error">
+                    <div class="error-message" id="job-title-error"></div>
+                </div>
+                <div class="form-group">
+                    <label for="company">Entreprise</label>
+                    <input type="text" id="company" placeholder="Nom de l'entreprise">
+                </div>
+                <div class="form-group">
+                    <label for="location">Lieu</label>
+                    <input type="text" id="location" placeholder="Ville, région...">
+                </div>
+                <div class="form-group">
+                    <label for="job-url">URL de l'annonce</label>
+                    <input type="url" id="job-url" placeholder="https://...">
+                </div>
+                <div class="form-group">
+                    <label for="job-text">Texte de l'annonce <span class="required">*</span></label>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary btn-small" onclick="pasteText()">📋 Coller</button>
+                        <button class="btn btn-secondary btn-small" onclick="clearText()">🗑️ Vider</button>
+                    </div>
+                    <div class="textarea-wrapper">
+                        <textarea id="job-text" placeholder="Collez le texte de l'annonce ici..." aria-describedby="job-text-error"></textarea>
+                        <div class="textarea-counter" id="text-counter">0 mots · 0 car.</div>
+                    </div>
+                    <div class="error-message" id="job-text-error"></div>
+                </div>
+            </div>
+
+            <div class="accordion" id="options-accordion">
+                <div class="accordion-header" onclick="toggleAccordion()">
+                    <span>Options avancées</span>
+                    <span class="accordion-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <div class="form-group">
+                        <label for="cv-preference">Préférence CV</label>
+                        <select id="cv-preference">
+                            <option value="auto">Auto</option>
+                            <option value="restauration">Restauration</option>
+                            <option value="vente_accueil">Vente & Accueil</option>
+                            <option value="logistique">Logistique</option>
+                            <option value="polyvalent">Polyvalent</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="language">Langue</label>
+                        <select id="language">
+                            <option value="fr">Français</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="tone">Ton</label>
+                        <select id="tone">
+                            <option value="pro">Professionnel</option>
+                            <option value="dynamique">Dynamique</option>
+                            <option value="sobre">Sobre</option>
+                            <option value="chaleureux">Chaleureux</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="output-folder">Nom du dossier de sortie</label>
+                        <input type="text" id="output-folder" placeholder="Optionnel">
+                    </div>
+                    <div class="form-group">
+                        <label for="metadata-tags">Tags (séparés par des virgules)</label>
+                        <input type="text" id="metadata-tags" placeholder="urgent, cdi, temps-plein">
+                    </div>
+                </div>
+            </div>
+
+            <div id="dev-mode-panel" style="display:none;">
+                <div class="card">
+                    <h2 class="card-title">Mode Développeur</h2>
+                    <div class="dev-panel" id="dev-logs"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Tab -->
+        <div class="tab-content" id="history-tab">
+            <div class="card">
+                <h2 class="card-title">Historique</h2>
+                <div class="search-box">
+                    <input type="text" id="history-search" placeholder="🔍 Rechercher..." oninput="filterHistory()">
+                </div>
+                <div class="filter-group">
+                    <button class="filter-btn active" data-filter="all" onclick="setHistoryFilter('all')">Tous</button>
+                    <button class="filter-btn" data-filter="success" onclick="setHistoryFilter('success')">Succès</button>
+                    <button class="filter-btn" data-filter="error" onclick="setHistoryFilter('error')">Erreurs</button>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary btn-small" onclick="exportHistory()">💾 Exporter</button>
+                    <button class="btn btn-secondary btn-small" onclick="confirmClearHistory()">🗑️ Effacer</button>
+                </div>
+            </div>
+            <div id="history-list"></div>
+        </div>
+
+        <!-- Response Tab -->
+        <div class="tab-content" id="response-tab">
+            <div class="card">
+                <div class="response-header">
+                    <h2 class="card-title" style="margin:0;">Dernière réponse</h2>
+                    <button class="btn btn-secondary btn-small" onclick="copyResponse()">📋 Copier</button>
+                </div>
+                <div class="response-meta" id="response-meta"></div>
+            </div>
+            <div class="card">
+                <div class="response-body" id="response-body">Aucune réponse pour le moment</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Bar (visible only on form tab) -->
+    <div class="action-bar" id="action-bar">
+        <div class="btn-group">
+            <button class="btn btn-primary" onclick="submitForm()" id="submit-btn">
+                Envoyer au workflow
+            </button>
+            <button class="btn btn-secondary" onclick="copyJSON()">📋</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Settings Modal -->
+    <div class="modal" id="settings-modal">
+        <div class="modal-content">
+            <h2 class="modal-title">Paramètres</h2>
+            <div class="toggle-group">
+                <label class="toggle-label">Mode Développeur</label>
+                <label class="toggle">
+                    <input type="checkbox" id="dev-mode" onchange="toggleDevMode()">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="closeSettings()">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Item Modal -->
+    <div class="modal" id="history-modal">
+        <div class="modal-content">
+            <h2 class="modal-title">Actions</h2>
+            <button class="btn btn-primary" onclick="reloadHistoryItem()" style="margin-bottom:8px;">
+                📝 Recharger dans le formulaire
+            </button>
+            <button class="btn btn-secondary" onclick="viewHistoryResponse()" style="margin-bottom:8px;">
+                📊 Voir la réponse
+            </button>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeHistoryModal()">Annuler</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Clear Modal -->
+    <div class="modal" id="confirm-modal">
+        <div class="modal-content">
+            <h2 class="modal-title">Confirmation</h2>
+            <p>Êtes-vous sûr de vouloir effacer tout l'historique ?</p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeConfirmModal()">Annuler</button>
+                <button class="btn btn-primary" onclick="clearHistory()">Effacer</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Constants
+        const APP_VERSION = '1.2.0';
+        const MAX_HISTORY = 30;
+        const REQUEST_TIMEOUT = 20000;
+
+        // State
+        let currentHistoryFilter = 'all';
+        let selectedHistoryItem = null;
+        let lastResponse = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            loadFormData();
+            loadHistory();
+            initTabs();
+            initTextareaCounter();
+            updateActionBarVisibility();
+        });
+
+        // Tabs
+        function initTabs() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.dataset.tab;
+                    switchTab(tabId);
+                });
+            });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+            document.getElementById(`${tabId}-tab`).classList.add('active');
+            
+            updateActionBarVisibility();
+            
+            if (tabId === 'history') {
+                renderHistory();
+            }
+        }
+
+        function updateActionBarVisibility() {
+            const formTab = document.getElementById('form-tab');
+            const actionBar = document.getElementById('action-bar');
+            actionBar.classList.toggle('visible', formTab.classList.contains('active'));
+        }
+
+        // Settings
+        function loadSettings() {
+            const devMode = localStorage.getItem('devMode') === 'true';
+            document.getElementById('dev-mode').checked = devMode;
+            toggleDevMode(devMode);
+        }
+
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.add('show');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.remove('show');
+        }
+
+        function toggleDevMode(force) {
+            const enabled = force !== undefined ? force : document.getElementById('dev-mode').checked;
+            localStorage.setItem('devMode', enabled);
+            document.getElementById('dev-mode-panel').style.display = enabled ? 'block' : 'none';
+            if (enabled) {
+                logDev('Mode développeur activé');
+            }
+        }
+
+        function logDev(message) {
+            if (localStorage.getItem('devMode') !== 'true') return;
+            const logs = document.getElementById('dev-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = 'dev-log';
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logs.appendChild(logEntry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        // Form Data Persistence
+        function loadFormData() {
+            const rememberUrl = localStorage.getItem('rememberUrl') !== 'false';
+            const rememberKey = localStorage.getItem('rememberKey') === 'true';
+            
+            document.getElementById('remember-url').checked = rememberUrl;
+            document.getElementById('remember-key').checked = rememberKey;
+            
+            if (rememberUrl) {
+                document.getElementById('webhook-url').value = localStorage.getItem('webhookUrl') || '';
+            }
+            
+            if (rememberKey) {
+                document.getElementById('api-key').value = localStorage.getItem('apiKey') || '';
+            }
+            
+            document.getElementById('job-title').value = localStorage.getItem('jobTitle') || '';
+            document.getElementById('company').value = localStorage.getItem('company') || '';
+            document.getElementById('location').value = localStorage.getItem('location') || '';
+            document.getElementById('job-url').value = localStorage.getItem('jobUrl') || '';
+            document.getElementById('job-text').value = localStorage.getItem('jobText') || '';
+            document.getElementById('cv-preference').value = localStorage.getItem('cvPreference') || 'auto';
+            document.getElementById('language').value = localStorage.getItem('language') || 'fr';
+            document.getElementById('tone').value = localStorage.getItem('tone') || 'pro';
+            document.getElementById('output-folder').value = localStorage.getItem('outputFolder') || '';
+            document.getElementById('metadata-tags').value = localStorage.getItem('metadataTags') || '';
+        }
+
+        function saveFormData() {
+            const rememberUrl = document.getElementById('remember-url').checked;
+            const rememberKey = document.getElementById('remember-key').checked;
+            
+            localStorage.setItem('rememberUrl', rememberUrl);
+            localStorage.setItem('rememberKey', rememberKey);
+            
+            if (rememberUrl) {
+                localStorage.setItem('webhookUrl', document.getElementById('webhook-url').value);
+            } else {
+                localStorage.removeItem('webhookUrl');
+            }
+            
+            if (rememberKey) {
+                localStorage.setItem('apiKey', document.getElementById('api-key').value);
+            } else {
+                localStorage.removeItem('apiKey');
+            }
+            
+            localStorage.setItem('jobTitle', document.getElementById('job-title').value);
+            localStorage.setItem('company', document.getElementById('company').value);
+            localStorage.setItem('location', document.getElementById('location').value);
+            localStorage.setItem('jobUrl', document.getElementById('job-url').value);
+            localStorage.setItem('jobText', document.getElementById('job-text').value);
+            localStorage.setItem('cvPreference', document.getElementById('cv-preference').value);
+            localStorage.setItem('language', document.getElementById('language').value);
+            localStorage.setItem('tone', document.getElementById('tone').value);
+            localStorage.setItem('outputFolder', document.getElementById('output-folder').value);
+            localStorage.setItem('metadataTags', document.getElementById('metadata-tags').value);
+        }
+
+        // Textarea Counter
+        function initTextareaCounter() {
+            const textarea = document.getElementById('job-text');
+            textarea.addEventListener('input', updateTextCounter);
+            updateTextCounter();
+        }
+
+        function updateTextCounter() {
+            const text = document.getElementById('job-text').value;
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
+            const chars = text.length;
+            document.getElementById('text-counter').textContent = `${words} mots · ${chars} car.`;
+        }
+
+        // Clipboard
+        async function pasteText() {
+            try {
+                const text = await navigator.clipboard.readText();
+                document.getElementById('job-text').value = text;
+                updateTextCounter();
+                showToast('Texte collé', 'success');
+                logDev('Texte collé depuis le presse-papier');
+            } catch (err) {
+                const textarea = document.getElementById('job-text');
+                textarea.focus();
+                showToast('Utilisez Ctrl+V pour coller', 'info');
+            }
+        }
+
+        function clearText() {
+            document.getElementById('job-text').value = '';
+            updateTextCounter();
+            showToast('Texte effacé', 'success');
+        }
+
+        // Accordion
+        function toggleAccordion() {
+            document.getElementById('options-accordion').classList.toggle('open');
+        }
+
+        // Validation
+        function validateForm() {
+            let isValid = true;
+            let firstInvalid = null;
+            
+            const webhookUrl = document.getElementById('webhook-url');
+            const jobTitle = document.getElementById('job-title');
+            const jobText = document.getElementById('job-text');
+            
+            clearErrors();
+            
+            if (!webhookUrl.value.trim()) {
+                showError(webhookUrl, 'L\'URL du webhook est requise');
+                isValid = false;
+                if (!firstInvalid) firstInvalid = webhookUrl;
+            } else if (!isValidUrl(webhookUrl.value)) {
+                showError(webhookUrl, 'URL invalide');
+                isValid = false;
+                if (!firstInvalid) firstInvalid = webhookUrl;
+            }
+            
+            if (!jobTitle.value.trim()) {
+                showError(jobTitle, 'L\'intitulé du poste est requis');
+                isValid = false;
+                if (!firstInvalid) firstInvalid = jobTitle;
+            }
+            
+            if (!jobText.value.trim()) {
+                showError(jobText, 'Le texte de l\'annonce est requis');
+                isValid = false;
+                if (!firstInvalid) firstInvalid = jobText;
+            }
+            
+            if (!isValid && firstInvalid) {
+                firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => firstInvalid.focus(), 300);
+            }
+            
+            logDev(`Validation: ${isValid ? 'OK' : 'ERREUR'}`);
+            return isValid;
+        }
+
+        function showError(element, message) {
+            element.setAttribute('aria-invalid', 'true');
+            const errorId = element.id + '-error';
+            const errorEl = document.getElementById(errorId);
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.add('visible');
+                element.setAttribute('aria-describedby', errorId);
+            }
+        }
+
+        function clearErrors() {
+            document.querySelectorAll('[aria-invalid]').forEach(el => {
+                el.removeAttribute('aria-invalid');
+                el.removeAttribute('aria-describedby');
+            });
+            document.querySelectorAll('.error-message').forEach(el => {
+                el.classList.remove('visible');
+            });
+        }
+
+        function isValidUrl(string) {
+            try {
+                const url = new URL(string);
+                return url.protocol === 'http:' || url.protocol === 'https:';
+            } catch {
+                return false;
+            }
+        }
+
+        // Build Payload
+        function buildPayload() {
+            const tags = document.getElementById('metadata-tags').value
+                .split(',')
+                .map(t => t.trim())
+                .filter(t => t.length > 0);
+            
+            return {
+                job_title: document.getElementById('job-title').value.trim(),
+                company: document.getElementById('company').value.trim() || null,
+                location: document.getElementById('location').value.trim() || null,
+                job_url: document.getElementById('job-url').value.trim() || null,
+                job_text: document.getElementById('job-text').value.trim(),
+                cv_preference: document.getElementById('cv-preference').value,
+                language: document.getElementById('language').value,
+                tone: document.getElementById('tone').value,
+                output_folder_name: document.getElementById('output-folder').value.trim() || null,
+                metadata_tags: tags,
+                submitted_at: new Date().toISOString(),
+                client: {
+                    app_version: APP_VERSION,
+                    user_agent: navigator.userAgent,
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+                }
+            };
+        }
+
+        // Submit Form
+        async function submitForm() {
+            if (!validateForm()) return;
+            
+            saveFormData();
+            const payload = buildPayload();
+            logDev('Préparation de l\'envoi');
+            
+            const webhookUrl = document.getElementById('webhook-url').value.trim();
+            const apiKey = document.getElementById('api-key').value.trim();
+            
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="loader"></span> Envoi…';
+            
+            const startTime = Date.now();
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+                
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+                
+                if (apiKey) {
+                    headers['X-API-KEY'] = apiKey;
+                }
+                
+                logDev('Envoi de la requête...');
+                
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                const duration = Date.now() - startTime;
+                const responseText = await response.text();
+                let responseData;
+                
+                try {
+                    responseData = JSON.parse(responseText);
+                } catch {
+                    responseData = responseText;
+                }
+                
+                lastResponse = {
+                    status: response.status,
+                    statusText: response.statusText,
+                    duration: duration,
+                    size: new Blob([responseText]).size,
+                    data: responseData,
+                    headers: Object.fromEntries(response.headers.entries())
+                };
+                
+                displayResponse(lastResponse);
+                
+                const historyItem = {
+                    id: Date.now(),
+                    timestamp: new Date().toISOString(),
+                    jobTitle: payload.job_title,
+                    company: payload.company,
+                    location: payload.location,
+                    status: response.ok ? 'success' : 'error',
+                    httpStatus: response.status,
+                    duration: duration,
+                    payload: payload,
+                    response: lastResponse
+                };
+                
+                addToHistory(historyItem);
+                
+                if (response.ok) {
+                    showToast('Envoyé avec succès !', 'success');
+                    logDev(`Succès: ${response.status} en ${duration}ms`);
+                    switchTab('response');
+                } else {
+                    showToast(`Erreur ${response.status}`, 'error');
+                    logDev(`Erreur: ${response.status} ${response.statusText}`);
+                }
+                
+            } catch (error) {
+                const duration = Date.now() - startTime;
+                logDev(`Erreur réseau: ${error.message}`);
+                
+                if (error.name === 'AbortError') {
+                    showToast('Délai d\'attente dépassé (20s)', 'error');
+                } else {
+                    showToast('Erreur de connexion', 'error');
+                }
+                
+                lastResponse = {
+                    status: 0,
+                    statusText: 'Network Error',
+                    duration: duration,
+                    error: error.message
+                };
+                
+                displayResponse(lastResponse);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Envoyer au workflow';
+            }
+        }
+
+        // Test Webhook
+        async function testWebhook() {
+            const webhookUrl = document.getElementById('webhook-url').value.trim();
+            
+            if (!webhookUrl) {
+                showToast('Veuillez entrer une URL', 'warning');
+                return;
+            }
+            
+            if (!isValidUrl(webhookUrl)) {
+                showToast('URL invalide', 'error');
+                return;
+            }
+            
+            showToast('Test en cours...', 'info');
+            logDev('Test de connexion webhook');
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                
+                const response = await fetch(webhookUrl, {
+                    method: 'HEAD',
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (response.ok || response.status === 405) {
+                    showToast('Connexion OK !', 'success');
+                    logDev('Test réussi');
+                } else {
+                    showToast(`Réponse ${response.status}`, 'warning');
+                }
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    showToast('Pas de réponse (timeout)', 'error');
+                } else {
+                    showToast('Impossible de joindre l\'URL', 'error');
+                }
+                logDev(`Test échoué: ${error.message}`);
+            }
+        }
+
+        // Copy JSON
+        function copyJSON() {
+            if (!validateForm()) {
+                showToast('Veuillez corriger les erreurs', 'warning');
+                return;
+            }
+            
+            const payload = buildPayload();
+            const json = JSON.stringify(payload, null, 2);
+            
+            navigator.clipboard.writeText(json).then(() => {
+                showToast('JSON copié !', 'success');
+                logDev('JSON copié dans le presse-papier');
+            }).catch(() => {
+                showToast('Erreur de copie', 'error');
+            });
+        }
+
+        // Display Response
+        function displayResponse(resp) {
+            const metaEl = document.getElementById('response-meta');
+            const bodyEl = document.getElementById('response-body');
+            
+            let statusClass = resp.status >= 200 && resp.status < 300 ? 'success' : 'error';
+            
+            metaEl.innerHTML = `
+                <div><strong>Status:</strong> <span class="status-badge ${statusClass}">${resp.status} ${resp.statusText || ''}</span></div>
+                <div><strong>Durée:</strong> ${resp.duration}ms</div>
+                ${resp.size ? `<div><strong>Taille:</strong> ${formatBytes(resp.size)}</div>` : ''}
+            `;
+            
+            if (resp.error) {
+                bodyEl.textContent = `Erreur: ${resp.error}`;
+            } else if (resp.data) {
+                bodyEl.textContent = typeof resp.data === 'string' 
+                    ? resp.data 
+                    : JSON.stringify(resp.data, null, 2);
+            } else {
+                bodyEl.textContent = 'Aucune donnée de réponse';
+            }
+        }
+
+        function copyResponse() {
+            const text = document.getElementById('response-body').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Réponse copiée !', 'success');
+            }).catch(() => {
+                showToast('Erreur de copie', 'error');
+            });
+        }
+
+        // History
+        function loadHistory() {
+            const stored = localStorage.getItem('history');
+            return stored ? JSON.parse(stored) : [];
+        }
+
+        function saveHistory(history) {
+            localStorage.setItem('history', JSON.stringify(history));
+        }
+
+        function addToHistory(item) {
+            let history = loadHistory();
+            history.unshift(item);
+            
+            if (history.length > MAX_HISTORY) {
+                history = history.slice(0, MAX_HISTORY);
+            }
+            
+            saveHistory(history);
+            logDev('Ajouté à l\'historique');
+        }
+
+        function renderHistory() {
+            const history = loadHistory();
+            const listEl = document.getElementById('history-list');
+            const searchTerm = document.getElementById('history-search').value.toLowerCase();
+            
+            let filtered = history.filter(item => {
+                const matchesSearch = !searchTerm || 
+                    item.jobTitle.toLowerCase().includes(searchTerm) ||
+                    (item.company && item.company.toLowerCase().includes(searchTerm));
+                
+                const matchesFilter = currentHistoryFilter === 'all' || 
+                    item.status === currentHistoryFilter;
+                
+                return matchesSearch && matchesFilter;
+            });
+            
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>Aucun élément dans l'historique</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            listEl.innerHTML = filtered.map(item => {
+                const date = new Date(item.timestamp);
+                const dateStr = date.toLocaleDateString('fr-FR', { 
+                    day: 'numeric', 
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                return `
+                    <div class="history-item" onclick="selectHistoryItem(${item.id})">
+                        <div class="history-header">
+                            <div class="history-title">${escapeHtml(item.jobTitle)}</div>
+                            <span class="status-badge ${item.status}">${item.httpStatus}</span>
+                        </div>
+                        <div class="history-meta">
+                            ${item.company ? escapeHtml(item.company) + ' · ' : ''}
+                            ${dateStr} · ${item.duration}ms
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterHistory() {
+            renderHistory();
+        }
+
+        function setHistoryFilter(filter) {
+            currentHistoryFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === filter);
+            });
+            renderHistory();
+        }
+
+        function selectHistoryItem(id) {
+            const history = loadHistory();
+            selectedHistoryItem = history.find(item => item.id === id);
+            document.getElementById('history-modal').classList.add('show');
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.remove('show');
+            selectedHistoryItem = null;
+        }
+
+        function reloadHistoryItem() {
+            if (!selectedHistoryItem) return;
+            
+            const p = selectedHistoryItem.payload;
+            
+            document.getElementById('job-title').value = p.job_title || '';
+            document.getElementById('company').value = p.company || '';
+            document.getElementById('location').value = p.location || '';
+            document.getElementById('job-url').value = p.job_url || '';
+            document.getElementById('job-text').value = p.job_text || '';
+            document.getElementById('cv-preference').value = p.cv_preference || 'auto';
+            document.getElementById('language').value = p.language || 'fr';
+            document.getElementById('tone').value = p.tone || 'pro';
+            document.getElementById('output-folder').value = p.output_folder_name || '';
+            document.getElementById('metadata-tags').value = p.metadata_tags.join(', ');
+            
+            updateTextCounter();
+            closeHistoryModal();
+            switchTab('form');
+            showToast('Chargé depuis l\'historique', 'success');
+            logDev('Item d\'historique rechargé');
+        }
+
+        function viewHistoryResponse() {
+            if (!selectedHistoryItem) return;
+            
+            lastResponse = selectedHistoryItem.response;
+            displayResponse(lastResponse);
+            closeHistoryModal();
+            switchTab('response');
+        }
+
+        function exportHistory() {
+            const history = loadHistory();
+            const dataStr = JSON.stringify(history, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `n8n-history-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Historique exporté', 'success');
+        }
+
+        function confirmClearHistory() {
+            document.getElementById('confirm-modal').classList.add('show');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.remove('show');
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('history');
+            renderHistory();
+            closeConfirmModal();
+            showToast('Historique effacé', 'success');
+            logDev('Historique effacé');
+        }
+
+        // Toast
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Utilities
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
